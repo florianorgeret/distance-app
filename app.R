@@ -57,12 +57,54 @@ read_student_csv <- function(filepath) {
   header_line <- if (length(raw_lines) > 0) raw_lines[1] else ""
   delimiter <- if (str_count(header_line, ";") > str_count(header_line, ",")) ";" else ","
 
-  read_delim(
+  df <- read_delim(
     filepath,
     delim = delimiter,
     locale = locale(encoding = file_encoding),
     show_col_types = FALSE
   )
+
+  standardise_field_headers(df)
+}
+
+# ------------------------------------------------------------------------------
+# Helper 3b: Standardise field CSV column names (old snake_case & new Title Case)
+# ------------------------------------------------------------------------------
+standardise_field_headers <- function(df) {
+  # Convertit "GPS Latitude" -> "gps_latitude", "Transect Name" -> "transect_name", etc.
+  cleaned_names <- names(df) |>
+    str_trim() |>
+    str_to_lower() |>
+    str_replace_all("[^a-z0-9]+", "_") |>
+    str_replace_all("^_|_$", "")
+
+  names(df) <- cleaned_names
+
+  # Alias de sécurité si un export utilise un nom légèrement différent
+  aliases <- c(
+    lat = "gps_latitude",
+    latitude = "gps_latitude",
+    lon = "gps_longitude",
+    lng = "gps_longitude",
+    longitude = "gps_longitude",
+    angle = "degree",
+    species = "species_common_name",
+    common_name = "species_common_name",
+    code = "species_code",
+    obs = "observer",
+    obs_name = "observer",
+    beaufort = "beaufort_id",
+    timestamp = "observation_timestamp"
+  )
+
+  for (alt in names(aliases)) {
+    target <- aliases[[alt]]
+    if (alt %in% names(df) && !target %in% names(df)) {
+      names(df)[names(df) == alt] <- target
+    }
+  }
+
+  df
 }
 
 # ------------------------------------------------------------------------------
@@ -460,7 +502,7 @@ server <- function(input, output, session) {
         "No species column found ('species_common_name' or 'species_code')."
       ),
       need(
-        any(df$observation_type == "USER", na.rm = TRUE),
+        any(str_to_upper(trimws(as.character(df$observation_type))) == "USER", na.rm = TRUE),
         "No rows with observation_type == 'USER' found in this dataset."
       )
     )

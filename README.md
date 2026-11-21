@@ -30,20 +30,22 @@ The repository includes an anonymised demonstration dataset (`data/corks.csv`) c
 
 The input CSV contains both GPS track fixes (`observation_type == "GPS"`) and object sightings (`observation_type == "USER"`). Do not delete the `GPS` rows, as they are used to compute transect search effort ($L$, in kilometres).
 
-| Column Name | Requirement | Description & Valid Format | Example |
+Column headers are automatically standardised on import, so both older `snake_case` exports (e.g., `transect_name`, `gps_latitude`) and newer `Title Case` exports (e.g., `Transect Name`, `GPS Latitude`) are supported out of the box.
+
+| Column Name (`Title Case` equivalent) | Requirement | Description & Valid Format | Example |
 | :--- | :--- | :--- | :--- |
-| `transect_name` | **Mandatory** | Transect identifier (text or integer). Trial transects starting with `Test` can be excluded via the sidebar checkbox. | `1`, `2`, `T1`, `T2` |
-| `observation_type` | **Mandatory** | Must be `GPS` for track points or `USER` for detections. | `GPS`, `USER` |
-| `species_common_name` | **Mandatory*** | Species or cork colour name. Minor spelling typos and case differences are automatically standardised via fuzzy matching. | `Bouchon rose`, `Bouchon liege` |
-| `species_code` | Optional* | Fallback code used if `species_common_name` is blank or generic (`Bouchon`). | `ROSE`, `LIEGE` |
-| `degree` | **Mandatory** | Declination angle $\theta$ in degrees for `USER` rows. Must be between **1** and **90** (`90` corresponds to $d = 0\text{ m}$ on the transect line). | `45`, `90` |
-| `gps_latitude` | **Mandatory** | Latitude in decimal degrees (using a dot `.`) for `GPS` rows. | `46.14774` |
-| `gps_longitude` | **Mandatory** | Longitude in decimal degrees (using a dot `.`) for `GPS` rows. | `-1.15566` |
-| `observer` | Optional | Observer name. Automatically cleaned and renamed internally to `obs_name` (as `observer` is reserved by the `Distance` package). | `Alice Martin` |
-| `count` | Optional | Cluster or group size (defaults to `1` if missing). | `1`, `2` |
-| `beaufort_id` | Optional | Sea-state / weather code used as an observation covariate. | `1`, `2` |
-| `visibility` | Optional | Visibility class used as an observation covariate. | `0-300m` |
-| `observation_timestamp` | Optional | Timestamp used to order GPS track fixes chronologically along each transect. | `2025-12-03 10:15:00` |
+| `transect_name` (`Transect Name`) | **Mandatory** | Transect identifier (text or integer). Trial transects starting with `Test` can be excluded via the sidebar checkbox. | `1`, `2`, `T1`, `T2` |
+| `observation_type` (`Observation Type`) | **Mandatory** | Must be `GPS` for track points or `USER` for detections (case-insensitive). | `GPS`, `USER` |
+| `species_common_name` (`Species Common Name`) | **Mandatory*** | Species or cork colour name. Minor spelling typos and case differences are automatically standardised via fuzzy matching. | `Bouchon rose`, `Bouchon liege` |
+| `species_code` (`Species Code`) | Optional* | Fallback code used if `species_common_name` is blank or generic (`Bouchon`). | `ROSE`, `LIEGE` |
+| `degree` (`Degree`) | **Mandatory** | Declination angle $\theta$ in degrees for `USER` rows. Must be between **1** and **90** (`90` corresponds to $d = 0\text{ m}$ on the transect line). | `45`, `90` |
+| `gps_latitude` (`GPS Latitude`) | **Mandatory** | Latitude in decimal degrees (using a dot `.`) for `GPS` rows. | `46.14774` |
+| `gps_longitude` (`GPS Longitude`) | **Mandatory** | Longitude in decimal degrees (using a dot `.`) for `GPS` rows. | `-1.15566` |
+| `observer` (`Observer`) | Optional | Observer name. Automatically cleaned and renamed internally to `obs_name` (as `observer` is reserved by the `Distance` package). | `Alice Martin` |
+| `count` (`Count`) | Optional | Cluster or group size (defaults to `1` if missing). | `1`, `2` |
+| `beaufort_id` (`Beaufort ID`) | Optional | Sea-state / weather code used as an observation covariate. | `1`, `2` |
+| `visibility` (`Visibility`) | Optional | Visibility class used as an observation covariate. | `0-300m` |
+| `observation_timestamp` (`Observation Timestamp`) | Optional | Timestamp used to order GPS track fixes chronologically along each transect. | `2025-12-03 10:15:00` |
 
 *\*At least one of `species_common_name` or `species_code` must be present in the file.*
 
@@ -52,7 +54,7 @@ The input CSV contains both GPS track fixes (`observation_type == "GPS"`) and ob
 The application follows a four-step workflow in the left sidebar paired with an automated data-quality audit and three analytical tabs in the main panel.
 
 ### Sidebar Workflow
-1. **Field Data**: Load either a built-in example CSV from `data/` or a custom field CSV. The reader (`read_student_csv()`) automatically detects field separators (`,` or `;`) and text encoding (`UTF-8` or `Windows-1252`), and can exclude trial transects prefixed with `Test`.
+1. **Field Data**: Load either a built-in example CSV from `data/` or a custom field CSV. The reader (`read_student_csv()` and `standardise_field_headers()`) automatically detects field separators (`,` or `;`), text encoding (`UTF-8` or `Windows-1252`), and column header conventions (`snake_case` or `Title Case`), and can exclude trial transects prefixed with `Test`.
 2. **Survey Parameters**: Define observer eye height $h$ (default `1.65 m`), total study area $A$ (default `0.01 km²`, i.e. 1 hectare), and a fallback transect length (default `0.05 km`) applied only when GPS points are missing or stationary.
 3. **Species & Truncation**: Filter detections by a single species/cork category (or pool all species for initial exploration) and optionally enable right-truncation $w$ (pre-filled with the 90th percentile of observed distances). All transects are preserved in the dataset even when a species has zero sightings on a given transect.
 4. **Export Results**: Download two CSV tables for reporting: the cleaned, distance-ready dataset (`cleaned_distance_data_*.csv`) and the fitted model estimates (`distance_sampling_estimates_*.csv`).
@@ -77,29 +79,29 @@ Open the hosted application directly in your browser at [https://florianorgeret-
 ### Running Locally in RStudio
 
 #### Step 1: Download the Project Files
-Download as a ZIP archive (recommended, no Git knowledge required): At the top of this page, click the green Code button, select Download ZIP, and extract the folder onto your computer.
+Download as a ZIP archive (recommended, no Git knowledge required): At the top of this page, click the green **Code** button, select **Download ZIP**, and extract the folder onto your computer.
 
-Open RStudio, then go to Session > Set Working Directory > Choose Directory... and select the extracted distance-app folder (or open app.R directly via File > Open File...).
+Open **RStudio**, then go to **Session > Set Working Directory > Choose Directory...** and select the extracted `distance-app` folder (or open `app.R` directly via **File > Open File...**).
 
-Side note for Positron or Git users: In Positron, open the extracted folder via File > Open Folder.... If you use Git, you can also clone the repository directly in RStudio (File > New Project... > Version Control > Git) or Positron (Git: Clone in the Command Palette).
+*Side note for Positron or Git users*: In **Positron**, open the extracted folder via **File > Open Folder...**. If you use Git, you can also clone the repository directly in RStudio (**File > New Project... > Version Control > Git**) or Positron (**Git: Clone** in the Command Palette).
 
 #### Step 2: Install Required R Packages
-In the RStudio Console (or Positron Console), run the following command once to install all required packages:
+In the RStudio **Console** (or Positron Console), run the following command once to install all required packages:
 
 ```r
 install.packages(c("shiny", "tidyverse", "Distance", "sf"))
 ```
 
 #### Step 3: Launch the Application
-
-Open app.R in RStudio and click the Run App button at the top right of the script editor, or run the following command in the Console:
+Open `app.R` in RStudio and click the **Run App** button at the top right of the script editor, or run the following command in the Console:
 
 ```r
 shiny::runApp()
 ```
-(In Positron, open app.R and click the Run App play icon in the top-right toolbar, or run shiny::runApp() in the Console.)
 
-The application will open with the built-in data/corks.csv dataset ready for exploration and modelling.
+*(In **Positron**, open `app.R` and click the **Run App** play icon in the top-right toolbar, or run `shiny::runApp()` in the Console.)*
+
+The application will open with the built-in `data/corks.csv` dataset ready for exploration and modelling.
 
 ## 5. Repository Structure
 
@@ -108,8 +110,12 @@ The application will open with the built-in data/corks.csv dataset ready for exp
 ├── app.R                 # Shiny user interface and server logic
 ├── R/
 │   └── data_prep.R       # Data cleaning, fuzzy label matching, distance & GPS effort functions
+├── assets/
+│   └── logo.png          # Application logo displayed in the README header
 ├── data/
 │   └── corks.csv         # Anonymised demonstration dataset
+├── renv.lock             # Locked R package versions for reproducible deployment
+├── LICENSE               # Creative Commons Attribution 4.0 International licence
 ├── README.md             # Project documentation and CSV format guide
 └── .gitignore            # Git exclusion rules
 ```

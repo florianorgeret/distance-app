@@ -87,14 +87,15 @@ prepare_ds_data <- function(
 
   # Step 1: Standardise transect IDs, observer names, and GPS coordinates
   df <- df |>
-    mutate(
-      transect_name = str_squish(as.character(transect_name)),
-      is_test_transect = str_detect(transect_name, regex("^test\\b", ignore_case = TRUE)),
-      observer_clean = clean_labels(observer, default_label = "Unknown Observer") |>
-        str_to_title(),
-      lat_clean = parse_clean_numeric(gps_latitude),
-      lon_clean = parse_clean_numeric(gps_longitude)
-    )
+  mutate(
+    transect_name = str_squish(as.character(transect_name)),
+    observation_type = str_to_upper(str_squish(as.character(observation_type))),
+    is_test_transect = str_detect(transect_name, regex("^test\\b", ignore_case = TRUE)),
+    observer_clean = clean_labels(observer, default_label = "Unknown Observer") |>
+      str_to_title(),
+    lat_clean = parse_clean_numeric(gps_latitude),
+    lon_clean = parse_clean_numeric(gps_longitude)
+  )
 
   excluded_test_names <- df |>
     filter(!is.na(transect_name), is_test_transect) |>
