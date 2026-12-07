@@ -208,6 +208,16 @@ ui <- fluidPage(
         step = 0.01
       ),
 
+      radioButtons(
+        inputId = "survey_sides",
+        label = "Observation sides:",
+        choices = c(
+          "One side only (1 × w × L)" = "one",
+          "Both sides (2 × w × L)" = "two"
+        ),
+        selected = "one"
+      ),
+
       hr(),
 
       h4("3. Species & Truncation"),
@@ -554,10 +564,15 @@ server <- function(input, output, session) {
       )
     )
 
+    if (input$survey_sides == "one") {
+      res <- res |> mutate(Effort = Effort / 2)
+    }
+
     return(res)
   })
 
   # Update species dropdown and suggest an initial 90th-percentile truncation w
+  # 1. Met à jour la liste des espèces uniquement quand le fichier change
   observeEvent(prepared_data(), {
     df <- prepared_data()
 
@@ -573,8 +588,10 @@ server <- function(input, output, session) {
 
     current_sel <- if (input$selected_species %in% choices_vec) input$selected_species else "ALL"
     updateSelectInput(session, "selected_species", choices = choices_vec, selected = current_sel)
+  })
 
-    valid_dist <- df$distance[!is.na(df$distance)]
+  observeEvent(species_data(), {
+    valid_dist <- species_data()$distance[!is.na(species_data()$distance)]
     if (length(valid_dist) > 0) {
       suggested_w <- round(as.numeric(quantile(valid_dist, 0.90)), 1)
       updateNumericInput(session, "trunc_dist", value = max(0.5, suggested_w))
