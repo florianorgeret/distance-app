@@ -71,7 +71,7 @@ read_student_csv <- function(filepath) {
 # Helper 3b: Standardise field CSV column names (old snake_case & new Title Case)
 # ------------------------------------------------------------------------------
 standardise_field_headers <- function(df) {
-  # Convertit "GPS Latitude" -> "gps_latitude", "Transect Name" -> "transect_name", etc.
+  # Convert "GPS Latitude" -> "gps_latitude", "Transect Name" -> "transect_name", etc.
   cleaned_names <- names(df) |>
     str_trim() |>
     str_to_lower() |>
@@ -80,7 +80,7 @@ standardise_field_headers <- function(df) {
 
   names(df) <- cleaned_names
 
-  # Alias de sécurité si un export utilise un nom légèrement différent
+  # Fallback aliases in case an export uses slightly different column names
   aliases <- c(
     lat = "gps_latitude",
     latitude = "gps_latitude",
@@ -190,6 +190,13 @@ ui <- fluidPage(
         step = 0.05
       ),
       helpText("Angle-to-distance formula: d = h * tan((90 - theta) * pi / 180)"),
+
+      checkboxInput(
+        inputId = "per_obs_height",
+        label = "Different eye height per observer",
+        value = FALSE
+      ),
+      uiOutput("observer_heights_ui"),
 
       numericInput(
         inputId = "area_km2",
@@ -523,7 +530,7 @@ server <- function(input, output, session) {
   # ----------------------------------------------------------------------------
   # B. Clean data, compute perpendicular distances & GPS effort
   # ----------------------------------------------------------------------------
-  prepared_data <- reactive({
+  base_prepared_data <- reactive({
     req(raw_data())
 
     validate(
@@ -564,15 +571,87 @@ server <- function(input, output, session) {
       )
     )
 
+    return(res)
+  })
+
+  # List distinct cleaned observer names present in the prepared dataset
+  unique_observers <- reactive({
+    df <- base_prepared_data()
+    if (!"obs_name" %in% names(df)) return(character(0))
+    df |>
+      filter(!is.na(obs_name), str_trim(as.character(obs_name)) != "") |>
+      distinct(obs = str_trim(as.character(obs_name))) |>
+      pull(obs) |>
+      sort()
+  })
+
+  # Render one numeric input per observer when individual eye heights are enabled
+  output$observer_heights_ui <- renderUI({
+    req(isTRUE(input$per_obs_height))
+    obs_list <- unique_observers()
+
+    if (length(obs_list) == 0) {
+      return(helpText("No 'Observer' column found in this CSV; using global h above."))
+    }
+
+    tagList(
+      lapply(seq_along(obs_list), function(i) {
+        numericInput(
+          inputId = paste0("h_obs_ind_", i),
+          label = paste0("Eye height - ", obs_list[i], " (m):"),
+          value = input$h_obs,
+          min = 0.2,
+          max = 50,
+          step = 0.01
+        )
+      })
+    )
+  })
+
+  # Named vector mapping each cleaned observer name to their configured eye height
+  observer_height_map <- reactive({
+    obs_list <- unique_observers()
+    if (!isTRUE(input$per_obs_height) || length(obs_list) == 0) {
+      return(numeric(0))
+    }
+
+    setNames(
+      vapply(seq_along(obs_list), function(i) {
+        val <- input[[paste0("h_obs_ind_", i)]]
+        if (is.null(val) || is.na(val) || !is.numeric(val) || val <= 0) {
+          as.numeric(input$h_obs)
+        } else {
+          as.numeric(val)
+        }
+      }, numeric(1)),
+      obs_list
+    )
+  })
+
+  # Apply per-observer eye heights (if enabled) and one-sided effort adjustment
+  prepared_data <- reactive({
+    res <- base_prepared_data()
+    diag <- attr(res, "diagnostics")
+
+    h_map <- observer_height_map()
+    if (length(h_map) > 0) {
+      res <- res |>
+        mutate(
+          h_used = coalesce(unname(h_map[as.character(obs_name)]), input$h_obs),
+          distance = if_else(!is.na(degree), h_used * tan((90 - degree) * pi / 180), NA_real_)
+        ) |>
+        select(-h_used)
+    }
+
     if (input$survey_sides == "one") {
       res <- res |> mutate(Effort = Effort / 2)
     }
 
+    attr(res, "diagnostics") <- diag
     return(res)
   })
 
-  # Update species dropdown and suggest an initial 90th-percentile truncation w
-  # 1. Met à jour la liste des espèces uniquement quand le fichier change
+  # 1. Update the species dropdown only when the loaded dataset changes
   observeEvent(prepared_data(), {
     df <- prepared_data()
 
@@ -590,6 +669,7 @@ server <- function(input, output, session) {
     updateSelectInput(session, "selected_species", choices = choices_vec, selected = current_sel)
   })
 
+  # 2. Recompute the 90th-percentile truncation width whenever the dataset or selected species changes
   observeEvent(species_data(), {
     valid_dist <- species_data()$distance[!is.na(species_data()$distance)]
     if (length(valid_dist) > 0) {
@@ -1277,9 +1357,17 @@ server <- function(input, output, session) {
       paste0("cleaned_distance_data_", sp_tag, "_", Sys.Date(), ".csv")
     },
     content = function(file) {
-      export_df <- species_data() |>
+      sp_df <- species_data()
+      h_map <- observer_height_map()
+      h_vec <- if (length(h_map) > 0) {
+        coalesce(unname(h_map[as.character(sp_df$obs_name)]), input$h_obs)
+      } else {
+        rep(input$h_obs, nrow(sp_df))
+      }
+
+      export_df <- sp_df |>
         mutate(
-          h_obs_m = input$h_obs,
+          h_obs_m = h_vec,
           distance_m = round(distance, 3),
           Effort_km = round(Effort, 5)
         ) |>
