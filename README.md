@@ -18,6 +18,7 @@ Each category or colour of cork represents a **distinct biological species** wit
    $$d = h \times \tan\left((90 - \theta) \times \frac{\pi}{180}\right)$$
 2. **One Model per Species**: Because detection curves differ across species, users filter the dataset to fit a separate detection function $g(x)$ for each cork category, estimating its **Effective Strip Width** ($\text{ESW} = \hat{\mu} = w \times \hat{P}_a$), density ($\hat{D}$), and total abundance ($\hat{N}$).
 3. **Observation Covariates & AIC Selection**: Within a given species, detection probability can also vary with field conditions. Users can incorporate covariates (`obs_name` for observer, `beaufort_id` for sea state, or `visibility`) into the scale parameter of Half-normal (`hn`) or Hazard-rate (`hr`) key functions and compare candidate models via **Akaike's Information Criterion (AIC)** on identical data subsets.
+4. **One-Sided vs Two-Sided Transects**: By default, `Distance::ds()` assumes a **two-sided** line transect where observers survey both sides of the line, covering a strip of width $2 \times w$ (covered area $a = 2 \times w \times L$). When observers survey **one side only** (such as `Port` or `Starboard` in SeaScribe to avoid recounting adjacent transects), the effective strip covers only one side ($1 \times w \times L$). Because `Distance::ds()` has no built-in one-sided toggle, halving transect effort ($L / 2$) in a one-sided design gives the exact same covered area as $1 \times w \times L$, correcting density ($\hat{D}$) and abundance ($\hat{N}$) while leaving detection probability ($\hat{P}_a$), $\text{ESW}$, and $\text{AIC}$ unchanged.
 
 ## 2. Field CSV Formatting Requirements
 
@@ -46,6 +47,7 @@ Column headers are automatically standardised on import, so both older `snake_ca
 | `beaufort_id` (`Beaufort ID`) | Optional | Sea-state / weather code used as an observation covariate. | `1`, `2` |
 | `visibility` (`Visibility`) | Optional | Visibility class used as an observation covariate. | `0-300m` |
 | `observation_timestamp` (`Observation Timestamp`) | Optional | Timestamp used to order GPS track fixes chronologically along each transect. | `2025-12-03 10:15:00` |
+| `position` (`Position`) | Optional | Survey side recorded in SeaScribe (`Port`, `Starboard`, or both). Useful to check whether a transect was counted on one side or both sides. | `Port`, `Starboard` |
 
 *\*At least one of `species_common_name` or `species_code` must be present in the file.*
 
@@ -55,7 +57,7 @@ The application follows a four-step workflow in the left sidebar paired with an 
 
 ### Sidebar Workflow
 1. **Field Data**: Load either a built-in example CSV from `data/` or a custom field CSV. The reader (`read_student_csv()` and `standardise_field_headers()`) automatically detects field separators (`,` or `;`), text encoding (`UTF-8` or `Windows-1252`), and column header conventions (`snake_case` or `Title Case`), and can exclude trial transects prefixed with `Test`.
-2. **Survey Parameters**: Define observer eye height $h$ (default `1.65 m`), total study area $A$ (default `0.01 km²`, i.e. 1 hectare), and a fallback transect length (default `0.05 km`) applied only when GPS points are missing or stationary.
+2. **Survey Parameters**: Define observer eye height $h$ (default `1.65 m`), total study area $A$ (default `0.01 km²`, i.e. 1 hectare), a fallback transect length (default `0.05 km`) applied only when GPS points are missing or stationary, and whether observations were recorded on **one side only** (`Effort / 2`, i.e. $1 \times w \times L$) or **both sides** ($2 \times w \times L$)..
 3. **Species & Truncation**: Filter detections by a single species/cork category (or pool all species for initial exploration) and optionally enable right-truncation $w$ (pre-filled with the 90th percentile of observed distances). All transects are preserved in the dataset even when a species has zero sightings on a given transect.
 4. **Export Results**: Download two CSV tables for reporting: the cleaned, distance-ready dataset (`cleaned_distance_data_*.csv`) and the fitted model estimates (`distance_sampling_estimates_*.csv`).
 
